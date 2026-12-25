@@ -30,18 +30,39 @@
   }
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   if('IntersectionObserver' in window&&!reducedMotion.matches){
-    const root=document.documentElement;
     const items=[...document.querySelectorAll('.reveal')];
-    // Leave already-visible content visible. Observe only below-the-fold elements.
+    // Only prepare elements that begin below the initial viewport; no flash
+    // of invisible content on load, deep links, or restored scroll positions.
     const below=items.filter(el=>el.getBoundingClientRect().top>=innerHeight);
-    items.filter(el=>!below.includes(el)).forEach(el=>el.classList.add('visible'));
     const observer=new IntersectionObserver(entries=>{
-      for(const e of entries){if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}}
-    },{threshold:.01,rootMargin:'0px 0px 140px 0px'});
-    root.classList.add('js-reveal');
-    below.forEach(el=>observer.observe(el));
-    reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches){observer.disconnect();root.classList.remove('js-reveal')}});
-    window.addEventListener('pageshow',e=>{if(e.persisted){observer.disconnect();root.classList.remove('js-reveal')}});
+      for(const entry of entries){
+        if(entry.isIntersecting)show(entry.target,true);
+      }
+    },{threshold:0,rootMargin:'0px 0px -24px 0px'});
+    function show(el,animate){
+      if(!el.classList.contains('reveal-pending'))return;
+      observer.unobserve(el);
+      el.classList.remove('reveal-pending');
+      if(animate&&!reducedMotion.matches)el.classList.add('reveal-arriving');
+    }
+    function clear(){
+      observer.disconnect();
+      items.forEach(el=>el.classList.remove('reveal-pending','reveal-arriving'));
+    }
+    below.forEach(el=>{
+      el.classList.add('reveal-pending');
+      observer.observe(el);
+    });
+    document.addEventListener('animationend',e=>{
+      if(e.animationName==='scroll-arrive')e.target.classList.remove('reveal-arriving');
+    });
+    // Keyboard navigation should never land on invisible controls.
+    document.addEventListener('focusin',e=>{
+      const el=e.target.closest('.reveal-pending,.reveal-arriving');
+      if(el){show(el,false);el.classList.remove('reveal-arriving')}
+    });
+    reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)clear()});
+    window.addEventListener('pageshow',e=>{if(e.persisted)clear()});
   }
   const form=document.querySelector('#contact-form'),status=document.querySelector('#form-status');
   if(!form||!status)return;
