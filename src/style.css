@@ -312,3 +312,20 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   .site-header .header-inner { width: calc(100% - 32px); }
   .site-header .brand-logo { width: 151px; }
 }
+
+/* Direct contact details, shared across the contact page and site footer. */
+.contact-links { display: grid; gap: 17px; font-style: normal; min-width: 0; }
+.contact-method { min-width: 0; }
+.contact-method-label { display: block; font-size: .875rem; font-weight: 650; color: var(--steel); margin-bottom: 4px; }
+.contact-method-links { display: grid; gap: 5px; min-width: 0; }
+.contact-method-links a { display: inline-block; width: fit-content; max-width: 100%; color: var(--ink); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; transition: color .2s var(--ease-soft); }
+.contact-method-links a:hover { color: var(--steel); text-decoration: underline; text-underline-offset: 4px; }
+.direct-contact-links { padding: 3px 0 0; }
+.contact-direct + .contact-info { margin-top: 30px; }
+.footer-contact-links { gap: 13px; }
+.footer-contact-links .contact-method-label { color: #a8bed0; font-size: .8rem; }
+.footer-contact-links .contact-method-links { gap: 5px; }
+.footer-contact-links .contact-method-links a { font-size: .875rem; color: #d5dee6; }
+.footer-contact-links .contact-method-links a:hover { color: #fff; }
+.footer-main .footer-contact { margin-top: 16px!important; }
+@media (max-width:620px) { .footer-main > div:last-child { grid-column: 1 / -1; } }
