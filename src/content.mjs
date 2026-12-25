@@ -13,8 +13,8 @@ export const tech = [
  {name:'Development workflow',description:'Human-led engineering supported by modern AI tools.',items:['AI-assisted coding','Code review','Automated testing']}
 ];
 export const process = [
- {title:'Discover & define',description:'We get to know your business, audience and goals. Together, we define the requirements, scope and priorities for the project.',outputs:['Project brief & requirements','Scope & priorities']},
- {title:'Design & direction',description:'We turn your brief into a creative and technical plan. Early concepts establish the experience and visual direction before implementation.',outputs:['Creative direction','Layouts or early concepts']},
- {title:'Build & refine',description:'We bring the approved direction to life using coding experience and AI-assisted workflows. Regular reviews help us refine the work against your feedback.',outputs:['Working build or drafts','Feedback & revisions']},
- {title:'Review & deliver',description:'We review the finished work, test what is relevant, and prepare the files for launch or handover so you know what comes next.',outputs:['Final quality checks','Launch files & handover']}
+ {title:'Discovery',description:'Understand your goals, audience and project scope.'},
+ {title:'Design',description:'Shape the visual direction and user experience.'},
+ {title:'Development',description:'Build, test and refine the solution with your feedback.'},
+ {title:'Delivery',description:'Complete final checks and prepare for launch or handover.'}
 ];
