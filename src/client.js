@@ -64,52 +64,90 @@
     reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)clear()});
     window.addEventListener('pageshow',e=>{if(e.persisted)clear()});
   }
-  // Track only the active surface; pointer events merely store coordinates.
-  // A single animation-frame loop eases the decorative light toward the cursor.
+  // The dot lattice is fixed to each surface. Only the local highlight moves,
+  // using time-based easing so it feels the same on 60 Hz and high-refresh displays.
   const finePointer=matchMedia('(hover: hover) and (pointer: fine)');
-  let activeTexture=null, textureFrame=0, pointerX=0, pointerY=0, lightX=0, lightY=0, firstTextureFrame=true;
+  const textureCache=new WeakMap();
+  let activeTexture=null, textureFrame=0, hasPointer=false, refreshTarget=false;
+  let pointerX=0, pointerY=0, targetX=0, targetY=0, lightX=0, lightY=0, lastTick=0;
   const canTrackTexture=()=>finePointer.matches&&!reducedMotion.matches;
-  function stopTexture(){
-    if(textureFrame){cancelAnimationFrame(textureFrame);textureFrame=0}
+  function deactivateTexture(){
     if(activeTexture)activeTexture.spot.classList.remove('is-active');
     activeTexture=null;
   }
-  function drawTexture(){
-    textureFrame=0;
-    if(!activeTexture||!canTrackTexture()){stopTexture();return}
-    const {surface,spot}=activeTexture, rect=surface.getBoundingClientRect();
-    const tx=pointerX-rect.left, ty=pointerY-rect.top;
-    if(tx<0||ty<0||tx>rect.width||ty>rect.height){stopTexture();return}
-    if(firstTextureFrame){lightX=tx;lightY=ty;firstTextureFrame=false}
-    else{
-      lightX+=(tx-lightX)*.19;
-      lightY+=(ty-lightY)*.19;
-      if(Math.abs(tx-lightX)<.5)lightX=tx;
-      if(Math.abs(ty-lightY)<.5)lightY=ty;
+  function stopTexture(){
+    if(textureFrame){cancelAnimationFrame(textureFrame);textureFrame=0}
+    deactivateTexture();hasPointer=false;refreshTarget=false;lastTick=0;
+  }
+  function getTexture(surface){
+    let texture=textureCache.get(surface);
+    if(!texture){
+      const spot=document.createElement('span');
+      spot.className='texture-spotlight';
+      spot.setAttribute('aria-hidden','true');
+      surface.prepend(spot);
+      texture={surface,spot,size:0,pitch:26};
+      textureCache.set(surface,texture);
     }
-    spot.style.transform=`translate3d(${lightX.toFixed(1)}px,${lightY.toFixed(1)}px,0) translate(-50%,-50%)`;
-    spot.classList.add('is-active');
-    if(lightX!==tx||lightY!==ty)textureFrame=requestAnimationFrame(drawTexture);
+    return texture;
   }
-  for(const surface of document.querySelectorAll('.texture-surface')){
-    let texture;
-    surface.addEventListener('pointermove',e=>{
-      if(!canTrackTexture()||e.pointerType==='touch')return;
-      if(!texture){
-        const spot=document.createElement('span');
-        spot.className='texture-spotlight';
-        spot.setAttribute('aria-hidden','true');
-        surface.prepend(spot);
-        texture={surface,spot};
+  function queueTexture(){
+    if(hasPointer&&canTrackTexture()&&!textureFrame)textureFrame=requestAnimationFrame(drawTexture);
+  }
+  function drawTexture(now){
+    textureFrame=0;
+    if(!hasPointer||!canTrackTexture()){stopTexture();return}
+    if(refreshTarget){
+      refreshTarget=false;
+      const surface=document.elementFromPoint(pointerX,pointerY)?.closest('.texture-surface');
+      if(!surface){deactivateTexture();lastTick=0;return}
+      const rect=surface.getBoundingClientRect();
+      targetX=pointerX-rect.left;targetY=pointerY-rect.top;
+      const texture=getTexture(surface);
+      if(activeTexture!==texture){
+        deactivateTexture();activeTexture=texture;
+        lightX=targetX;lightY=targetY;lastTick=0;texture.size=0;
       }
-      if(activeTexture!==texture){stopTexture();activeTexture=texture;firstTextureFrame=true}
-      pointerX=e.clientX;pointerY=e.clientY;
-      if(!textureFrame)textureFrame=requestAnimationFrame(drawTexture);
-    },{passive:true});
-    surface.addEventListener('pointerleave',()=>{if(activeTexture===texture)stopTexture()},{passive:true});
-    surface.addEventListener('pointercancel',()=>{if(activeTexture===texture)stopTexture()},{passive:true});
+      if(!texture.size){
+        texture.size=texture.spot.getBoundingClientRect().width;
+        texture.pitch=parseFloat(getComputedStyle(surface).getPropertyValue('--texture-reactive-pitch'))||26;
+      }
+    }
+    if(!activeTexture)return;
+    const dt=lastTick?Math.min(40,Math.max(1,now-lastTick)):16.67;
+    lastTick=now;
+    const blend=1-Math.exp(-dt/43);
+    lightX+=(targetX-lightX)*blend;
+    lightY+=(targetY-lightY)*blend;
+    if(Math.abs(targetX-lightX)<.25)lightX=targetX;
+    if(Math.abs(targetY-lightY)<.25)lightY=targetY;
+    const {spot,size,pitch}=activeTexture;
+    // Pixel-aligned translation and inverse tile offsets keep the individual
+    // dots locked to the background instead of sliding along with the glow.
+    const ratio=Math.min(2,window.devicePixelRatio||1);
+    const left=Math.round((lightX-size/2)*ratio)/ratio;
+    const top=Math.round((lightY-size/2)*ratio)/ratio;
+    const phase=value=>((-value%pitch)+pitch)%pitch;
+    spot.style.transform=`translate3d(${left}px,${top}px,0)`;
+    spot.style.setProperty('--texture-phase-x',`${phase(left)}px`);
+    spot.style.setProperty('--texture-phase-y',`${phase(top)}px`);
+    spot.classList.add('is-active');
+    if(lightX!==targetX||lightY!==targetY)queueTexture();
+    else lastTick=0;
   }
-  window.addEventListener('scroll',stopTexture,{passive:true});
+  document.addEventListener('pointermove',e=>{
+    if(!canTrackTexture()||e.pointerType==='touch')return;
+    pointerX=e.clientX;pointerY=e.clientY;hasPointer=true;refreshTarget=true;queueTexture();
+  },{passive:true});
+  document.addEventListener('pointerout',e=>{if(!e.relatedTarget)stopTexture()},{passive:true});
+  document.addEventListener('pointercancel',stopTexture,{passive:true});
+  // Re-evaluate the surface beneath a stationary cursor during scrolling,
+  // so a scroll doesn't cause the effect to flash or disappear.
+  window.addEventListener('scroll',()=>{if(hasPointer){refreshTarget=true;queueTexture()}},{passive:true});
+  window.addEventListener('resize',()=>{
+    if(activeTexture)activeTexture.size=0;
+    if(hasPointer){refreshTarget=true;queueTexture()}
+  },{passive:true});
   window.addEventListener('blur',stopTexture);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTexture()});
   finePointer.addEventListener('change',()=>{if(!canTrackTexture())stopTexture()});

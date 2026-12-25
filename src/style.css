@@ -334,10 +334,13 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
 /* Art-directed, low-contrast surfaces. The texture stays behind the layout,
    and the pointer pool is a single composited layer rather than a canvas. */
 .texture-surface {
-  --texture-dot: #30597d22;
+  --texture-dot: #30597d2a;
   --texture-ambient: #88b8d718;
   --texture-spot: #5da5d125;
-  --texture-spark: #407ca54a;
+  --texture-spark: #386a9253;
+  --texture-pitch: 26px;
+  --texture-reactive-pitch: var(--texture-pitch);
+  --texture-reactive-radius: 1.08px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -351,7 +354,7 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   pointer-events: none;
   background-image: radial-gradient(ellipse at 92% 0%, var(--texture-ambient), transparent 54%),
     radial-gradient(circle, var(--texture-dot) .8px, transparent 1.25px);
-  background-size: auto, 26px 26px;
+  background-size: auto, var(--texture-pitch) var(--texture-pitch);
   mask-image: linear-gradient(105deg, #0009, #0005 40%, #000b 72%, #000);
 }
 .texture-dark {
@@ -359,6 +362,8 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   --texture-ambient: #3c85b52b;
   --texture-spot: #469bdb36;
   --texture-spark: #a9d5f357;
+  --texture-reactive-pitch: 17px;
+  --texture-reactive-radius: 1px;
 }
 .texture-dark::before {
   background-image: radial-gradient(ellipse at 83% 12%, var(--texture-ambient), transparent 64%),
@@ -384,22 +389,24 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   transform: translate3d(-100%, -100%, 0);
   opacity: 0;
   background: radial-gradient(circle, var(--texture-spot), transparent 69%);
-  transition: opacity .38s var(--ease-soft);
+  transition: opacity .3s var(--ease-soft);
 }
 .texture-spotlight::after {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, var(--texture-spark) 1px, transparent 1.6px);
-  background-size: 17px 17px;
-  mask-image: radial-gradient(circle, #000 0%, #000b 20%, #0005 44%, transparent 70%);
+  background-image: radial-gradient(circle, var(--texture-spark) var(--texture-reactive-radius), transparent 1.6px);
+  background-size: var(--texture-reactive-pitch) var(--texture-reactive-pitch);
+  background-position: var(--texture-phase-x, 0px) var(--texture-phase-y, 0px);
+  mask-image: radial-gradient(circle, #000 0%, #000d 18%, #0007 40%, #0003 54%, transparent 70%);
 }
 .texture-spotlight.is-active { opacity: 1; will-change: transform, opacity; }
 @media (hover:none), (pointer:coarse), (prefers-reduced-motion:reduce) {
   .texture-spotlight { display: none!important; }
 }
 @media (max-width:700px) {
-  .texture-surface::before { background-size: auto, 30px 30px; opacity: .72; }
+  .texture-surface { --texture-pitch: 30px; }
+  .texture-surface::before { opacity: .72; }
   .texture-dark::before { background-size: auto, 44px 44px, 44px 44px; opacity: .8; }
 }
 @media print { .texture-surface::before, .texture-spotlight { display: none!important; } }
