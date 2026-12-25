@@ -1,0 +1,3 @@
+import http from 'node:http';import {Readable} from 'node:stream';import worker from '../worker/index.js';
+const port=Number(process.env.PORT||3000);
+http.createServer(async(req,res)=>{try{const url='http://'+(req.headers.host||'localhost:'+port)+req.url;const init={method:req.method,headers:req.headers};if(!['GET','HEAD'].includes(req.method)){init.body=Readable.toWeb(req);init.duplex='half'}const response=await worker.fetch(new Request(url,init));res.writeHead(response.status,Object.fromEntries(response.headers.entries()));res.end(Buffer.from(await response.arrayBuffer()))}catch(err){res.statusCode=500;res.end('Preview error');console.error(err.message)}}).listen(port,'0.0.0.0',()=>console.log('Listening on '+port));
