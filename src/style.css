@@ -329,3 +329,77 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
 .footer-contact-links .contact-method-links a:hover { color: #fff; }
 .footer-main .footer-contact { margin-top: 16px!important; }
 @media (max-width:620px) { .footer-main > div:last-child { grid-column: 1 / -1; } }
+
+
+/* Art-directed, low-contrast surfaces. The texture stays behind the layout,
+   and the pointer pool is a single composited layer rather than a canvas. */
+.texture-surface {
+  --texture-dot: #30597d22;
+  --texture-ambient: #88b8d718;
+  --texture-spot: #5da5d125;
+  --texture-spark: #407ca54a;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  overflow: clip;
+}
+.texture-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: radial-gradient(ellipse at 92% 0%, var(--texture-ambient), transparent 54%),
+    radial-gradient(circle, var(--texture-dot) .8px, transparent 1.25px);
+  background-size: auto, 26px 26px;
+  mask-image: linear-gradient(105deg, #0009, #0005 40%, #000b 72%, #000);
+}
+.texture-dark {
+  --texture-line: #86b6d415;
+  --texture-ambient: #3c85b52b;
+  --texture-spot: #469bdb36;
+  --texture-spark: #a9d5f357;
+}
+.texture-dark::before {
+  background-image: radial-gradient(ellipse at 83% 12%, var(--texture-ambient), transparent 64%),
+    linear-gradient(var(--texture-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--texture-line) 1px, transparent 1px);
+  background-size: auto, 52px 52px, 52px 52px;
+  mask-image: linear-gradient(110deg, #000a, #0006 40%, #000);
+}
+.footer.texture-dark {
+  --texture-line: #86b6d40b;
+  --texture-ambient: #336f9c18;
+  --texture-spot: #397fa522;
+}
+.cta-section.texture-dark { --texture-line: #9fdaff22; --texture-spot: #8bd4ff35; }
+.texture-spotlight {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: min(650px, 85vw);
+  aspect-ratio: 1;
+  transform: translate3d(-100%, -100%, 0);
+  opacity: 0;
+  background: radial-gradient(circle, var(--texture-spot), transparent 69%);
+  transition: opacity .38s var(--ease-soft);
+}
+.texture-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, var(--texture-spark) 1px, transparent 1.6px);
+  background-size: 17px 17px;
+  mask-image: radial-gradient(circle, #000 0%, #000b 20%, #0005 44%, transparent 70%);
+}
+.texture-spotlight.is-active { opacity: 1; will-change: transform, opacity; }
+@media (hover:none), (pointer:coarse), (prefers-reduced-motion:reduce) {
+  .texture-spotlight { display: none!important; }
+}
+@media (max-width:700px) {
+  .texture-surface::before { background-size: auto, 30px 30px; opacity: .72; }
+  .texture-dark::before { background-size: auto, 44px 44px, 44px 44px; opacity: .8; }
+}
+@media print { .texture-surface::before, .texture-spotlight { display: none!important; } }
