@@ -332,7 +332,7 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
 
 
 /* Art-directed, low-contrast surfaces. The texture stays behind the layout,
-   and the pointer pool is a single composited layer rather than a canvas. */
+   and each panel clips its part of a shared, continuous cursor spotlight. */
 .texture-surface {
   --texture-dot: #30597d2a;
   --texture-ambient: #88b8d718;
@@ -355,6 +355,7 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   background-image: radial-gradient(ellipse at 92% 0%, var(--texture-ambient), transparent 54%),
     radial-gradient(circle, var(--texture-dot) .8px, transparent 1.25px);
   background-size: auto, var(--texture-pitch) var(--texture-pitch);
+  background-position: 0 0, var(--texture-grid-x, 0px) var(--texture-grid-y, 0px);
   mask-image: linear-gradient(105deg, #0009, #0005 40%, #000b 72%, #000);
 }
 .texture-dark {
@@ -362,7 +363,6 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   --texture-ambient: #3c85b52b;
   --texture-spot: #469bdb36;
   --texture-spark: #a9d5f357;
-  --texture-reactive-pitch: 17px;
   --texture-reactive-radius: 1px;
 }
 .texture-dark::before {
@@ -370,6 +370,7 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
     linear-gradient(var(--texture-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--texture-line) 1px, transparent 1px);
   background-size: auto, 52px 52px, 52px 52px;
+  background-position: 0 0;
   mask-image: linear-gradient(110deg, #000a, #0006 40%, #000);
 }
 .footer.texture-dark {
@@ -389,7 +390,6 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   transform: translate3d(-100%, -100%, 0);
   opacity: 0;
   background: radial-gradient(circle, var(--texture-spot), transparent 69%);
-  transition: opacity .3s var(--ease-soft);
 }
 .texture-spotlight::after {
   content: "";
@@ -400,7 +400,7 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   background-position: var(--texture-phase-x, 0px) var(--texture-phase-y, 0px);
   mask-image: radial-gradient(circle, #000 0%, #000d 18%, #0007 40%, #0003 54%, transparent 70%);
 }
-.texture-spotlight.is-active { opacity: 1; will-change: transform, opacity; }
+.texture-spotlight.is-active { opacity: var(--texture-intensity, 0); will-change: transform, opacity; }
 @media (hover:none), (pointer:coarse), (prefers-reduced-motion:reduce) {
   .texture-spotlight { display: none!important; }
 }
