@@ -410,3 +410,7 @@ details[open] > p { animation: enter .24s var(--ease-out) both; }
   .texture-dark::before { background-size: auto, 44px 44px, 44px 44px; opacity: .8; }
 }
 @media print { .texture-surface::before, .texture-spotlight { display: none!important; } }
+
+/* WhatsApp handoff remains visible if navigation is interrupted. */
+.whatsapp-continue { display: inline-flex; margin-top: 12px; }
+.whatsapp-continue[hidden] { display: none; }

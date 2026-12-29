@@ -176,7 +176,53 @@
   refreshGeometry();
   const form=document.querySelector('#contact-form'),status=document.querySelector('#form-status');
   if(!form||!status)return;
-  const btn=form.querySelector('button[type=submit]');
+  const btn=form.querySelector('button[type=submit]'),continueLink=document.querySelector('#whatsapp-continue');
   const display=(text,kind)=>{status.textContent=text;status.className=kind;status.focus()};
-  form.addEventListener('submit',async e=>{e.preventDefault();status.textContent='';status.className='';if(!form.reportValidity())return;btn.disabled=true;btn.textContent='Sending…';const fd=new FormData(form);const data=Object.fromEntries(fd.entries());data.consent=fd.get('consent')==='on';try{const response=await fetch('/api/enquiries',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});let result;try{result=await response.json()}catch{result={}}if(!response.ok)throw new Error(result.error||'We couldn’t send your enquiry right now. Please try again.');form.reset();display('Thank you! Your enquiry has been received.','success')}catch(err){display(err.message||'Unable to send your enquiry. Please try again.','error')}finally{btn.disabled=false;btn.textContent='Send enquiry'}});
+  const clearLink=()=>{if(continueLink){continueLink.hidden=true;continueLink.removeAttribute('href')}};
+  const showLink=url=>{if(continueLink){continueLink.href=url;continueLink.hidden=false}};
+  function enquiryLink(data){
+    const lines=['Hello Nefron Infotech! I would like to enquire about a project.','','Name: '+data.name];
+    if(data.company)lines.push('Company: '+data.company);
+    lines.push('Email: '+data.email);
+    if(data.phone)lines.push('Phone: '+data.phone);
+    lines.push('Service: '+data.service);
+    if(data.budget)lines.push('Estimated budget: '+data.budget);
+    lines.push('','Project details:',data.message);
+    return 'https://wa.me/'+form.dataset.whatsappNumber+'?text='+encodeURIComponent(lines.join('\n'));
+  }
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(btn.disabled)return;
+    status.textContent='';status.className='';clearLink();
+    if(!form.reportValidity())return;
+    const fd=new FormData(form);
+    const data=Object.fromEntries(['name','company','email','phone','service','budget','message','website'].map(key=>[key,String(fd.get(key)||'').trim()]));
+    data.consent=fd.get('consent')==='on';
+    if(data.website||data.name.length<2||!data.email||!data.service||data.message.length<15||!data.consent){
+      display('Please enter your name, email, service, project description and consent.','error');return;
+    }
+    const url=enquiryLink(data);
+    btn.disabled=true;btn.textContent='Preparing enquiry…';
+    try{
+      const response=await fetch('/api/enquiries',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+      let result;try{result=await response.json()}catch{result={}}
+      if(!response.ok){
+        if(response.status>=500){
+          display('We could not confirm that your enquiry was saved. You can still send it directly on WhatsApp.','error');
+          showLink(url);
+        }else display(result.error||'Please check your enquiry and try again.','error');
+        return;
+      }
+      form.reset();
+      display('Enquiry saved. Review your prefilled message in WhatsApp and tap Send. If WhatsApp does not open, use the link below.','success');
+      showLink(url);
+      // Use same-tab navigation rather than an asynchronous popup (which may be blocked).
+      try{window.location.assign(url)}catch{}
+    }catch{
+      display('We could not confirm that your enquiry was saved. You can still send it directly on WhatsApp.','error');
+      showLink(url);
+    }finally{
+      btn.disabled=false;btn.textContent='Continue to WhatsApp';
+    }
+  });
 })();
