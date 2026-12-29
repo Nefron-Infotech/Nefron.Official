@@ -8,7 +8,61 @@ function checkRate(ip){
  const last=rate.get(ip);if(!last||last.reset<=now){rate.set(ip,{count:1,reset:now+600000});return true}
  last.count++;return last.count<=8;
 }
-async function submit(request){
+// The enquiry is first durably saved, then reported to a private Telegram inbox.
+async function telegramRequest(token,method,body){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),4000);
+ try{
+  const response=await fetch('https://api.telegram.org/bot'+token+'/'+method,{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),
+   signal:controller.signal,redirect:'error'
+  });
+  const result=await response.json();
+  if(!response.ok||result.ok!==true)throw new Error('Telegram request failed');
+  return result.result;
+ }finally{clearTimeout(timer)}
+}
+function makeTelegramMessages(record){
+ const lines=['New enquiry — Nefron Infotech','','Name: '+record.name];
+ if(record.company)lines.push('Company: '+record.company);
+ lines.push('Email: '+record.email);
+ if(record.phone)lines.push('Phone: '+record.phone);
+ lines.push('Service: '+record.service);
+ if(record.budget)lines.push('Estimated budget: '+record.budget);
+ lines.push('','Project details:',record.message);
+ const text=lines.join('\n');
+ // Telegram accepts a maximum of 4096 characters. Split conservatively,
+ // preserving surrogate pairs and every character of the project details.
+ const chunks=[];let chunk='';
+ for(const char of text){
+  if(chunk.length+char.length>3800){chunks.push(chunk);chunk=''}
+  chunk+=char;
+ }
+ if(chunk)chunks.push(chunk);
+ return chunks.map((part,i)=>chunks.length>1?'Enquiry ('+(i+1)+'/'+chunks.length+')\n'+part:part);
+}
+async function notifyTelegram(record,env){
+ const token=String(env?.TELEGRAM_BOT_TOKEN||'').trim();
+ const chatId=String(env?.TELEGRAM_CHAT_ID||'').trim();
+ if(!token&&!chatId)return;
+ if(!/^\d+:[A-Za-z0-9_-]+$/.test(token)||!/^-[1-9]\d*$/.test(chatId)){
+  console.warn('Telegram enquiry notification is not configured correctly');return;
+ }
+ try{
+  // Never forward customer contact information to a public Telegram inbox.
+  const chat=await telegramRequest(token,'getChat',{chat_id:chatId});
+  if(!chat||String(chat.id)!==chatId||!['group','supergroup','channel'].includes(chat.type)||chat.username||chat.active_usernames?.length){
+   console.warn('Telegram enquiry destination is not a private group or channel');return;
+  }
+  for(const text of makeTelegramMessages(record)){
+   await telegramRequest(token,'sendMessage',{chat_id:chatId,text,link_preview_options:{is_disabled:true}});
+  }
+ }catch{
+  // The enquiry remains safely saved. Do not log the token, URL or lead details.
+  console.warn('Telegram enquiry notification failed; enquiry remains saved');
+ }
+}
+async function submit(request,env){
  if(request.method!=='POST')return json({error:'Method not allowed.'},405);
  if(request.headers.get('sec-fetch-site')==='cross-site')return json({error:'Invalid request origin.'},403);
  const source=request.headers.get('origin');if(source){try{if(new URL(source).host!==new URL(request.url).host&&request.headers.get('sec-fetch-site')!=='same-origin')return json({error:'Invalid request origin.'},403)}catch{return json({error:'Invalid request origin.'},403)}}
@@ -25,14 +79,15 @@ async function submit(request){
  for(const k of ['company','phone','budget'])if(!record[k])record[k]=null;
  try{const res=await fetch(BACKEND.url+'/rest/v1/enquiries',{method:'POST',headers:{apikey:BACKEND.key,'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify(record)});
   if(!res.ok){console.error('Supabase insert failed',res.status);return json({error:'We could not save your enquiry. Please try again shortly.'},502)}
+  await notifyTelegram(record,env);
   return json({ok:true},201)
  }catch(e){console.error('Enquiry backend unreachable');return json({error:'We could not reach the enquiry service. Please try again shortly.'},502)}
 }
 const asset=(base64,mime)=>new Response(Uint8Array.from(atob(base64), c=>c.charCodeAt(0)),{headers:{...commonHeaders,'content-type':mime,'cache-control':'public, max-age=86400'}});
 const textAsset=(body,mime)=>new Response(body,{headers:{...commonHeaders,'content-type':mime,'cache-control':'public, max-age=3600'}});
-export default {async fetch(request){
+export default {async fetch(request,env={}){
   const url=new URL(request.url);const path=url.pathname.replace(/\/+$/,'')||'/';
-  if(path==='/api/enquiries')return submit(request);
+  if(path==='/api/enquiries')return submit(request,env);
   if(path==='/style.css')return textAsset(STYLE,'text/css; charset=utf-8');
   if(path==='/app.js')return textAsset(CLIENT,'application/javascript; charset=utf-8');
   if(path==='/assets/nefron-logo-light.png')return asset(ASSETS.logoLight,'image/png');

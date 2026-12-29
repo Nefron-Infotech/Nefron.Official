@@ -38,6 +38,13 @@ assert.equal((await enquiries.fetch(makeRequest({}))).status, 422);
 assert.equal((await enquiries.fetch(makeRequest({}, {origin:'https://cross-site.example','sec-fetch-site':'cross-site'}))).status, 403);
 const valid={name:'Test Visitor',email:'test@example.invalid',service:'Web Development',message:'Automated enquiry integration test only.',consent:true};
 const savedFetch=globalThis.fetch;
+const previousTelegramEnv={
+  TELEGRAM_BOT_TOKEN:process.env.TELEGRAM_BOT_TOKEN,
+  TELEGRAM_CHAT_ID:process.env.TELEGRAM_CHAT_ID
+};
+delete process.env.TELEGRAM_BOT_TOKEN;
+delete process.env.TELEGRAM_CHAT_ID;
+
 let calls=0;
 globalThis.fetch=async (url,init)=>{
   assert(String(url).endsWith('/rest/v1/enquiries'));
@@ -52,4 +59,26 @@ try {
   assert.equal((await enquiries.fetch(makeRequest(valid,{'x-vercel-forwarded-for':'192.0.2.13'}))).status, 201);
   assert.equal(calls, 9);
 } finally { globalThis.fetch=savedFetch; }
+// Verify the Vercel adapter passes server-only env values to the shared worker.
+const sent=[];
+process.env.TELEGRAM_BOT_TOKEN='123456:MOCK_ADAPTER_TOKEN';
+process.env.TELEGRAM_CHAT_ID='-1001234567890';
+globalThis.fetch=async (url,init)=>{
+  if(String(url).endsWith('/rest/v1/enquiries')){sent.push('db');return new Response(null,{status:201})}
+  const body=JSON.parse(init.body);
+  assert.equal(body.chat_id,'-1001234567890');
+  assert.ok(String(url).startsWith('https://api.telegram.org/bot123456:MOCK_ADAPTER_TOKEN/'));
+  if(String(url).endsWith('/getChat')){sent.push('chat');return Response.json({ok:true,result:{id:-1001234567890,type:'channel'}})}
+  if(String(url).endsWith('/sendMessage')){sent.push('message');assert.ok(body.text.includes(valid.email));return Response.json({ok:true,result:{}})}
+  throw Error('Unexpected network request');
+};
+try {
+  assert.equal((await enquiries.fetch(makeRequest(valid,{'x-vercel-forwarded-for':'192.0.2.14'}))).status,201);
+  assert.deepEqual(sent,['db','chat','message']);
+} finally {
+  globalThis.fetch=savedFetch;
+  for(const [key,value] of Object.entries(previousTelegramEnv)){
+    if(value===undefined)delete process.env[key];else process.env[key]=value;
+  }
+}
 console.log('Vercel checks passed: 9 static pages, 404, assets, dynamic contact, sitemap, robots, enquiry validation, mocked insert, and per-IP throttling.');

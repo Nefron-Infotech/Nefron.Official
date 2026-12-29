@@ -20,5 +20,8 @@ export function forwardToWorker(request, pathname) {
     init.body = request.body;
     init.duplex = 'half';
   }
-  return worker.fetch(new Request(url, init));
+  return worker.fetch(new Request(url, init), {
+    TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+    TELEGRAM_CHAT_ID: process.env.TELEGRAM_CHAT_ID
+  });
 }

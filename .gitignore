@@ -3,3 +3,7 @@ site.tar.gz
 
 public/
 .vercel/
+
+.env
+.env.*
+!.env.example
